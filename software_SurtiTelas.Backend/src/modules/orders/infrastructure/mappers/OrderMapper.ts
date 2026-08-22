@@ -1,0 +1,136 @@
+import { OrderPriority as DbPriority, OrderStatus as DbStatus } from '@prisma/client';
+import type { OrderData, OrderItem, OrderPriority, OrderStatus, OrderFlow, EnvioPrioridad } from '../../domain/entities/Order';
+
+const STATUS_TO_DB: Record<OrderStatus, DbStatus> = {
+  Pendiente: 'PENDIENTE',
+  Aceptado: 'ACEPTADO',
+  'En proceso': 'EN_PRODUCCION',
+  Enviado: 'DESPACHADO',
+  Entregado: 'ENTREGADO',
+  Rechazado: 'RECHAZADO',
+};
+
+const DB_TO_STATUS: Record<DbStatus, OrderStatus> = {
+  NUEVO: 'Pendiente',
+  EN_PRODUCCION: 'En proceso',
+  LISTO: 'En proceso',
+  DESPACHADO: 'Enviado',
+  EN_CAMINO: 'En proceso',
+  ENTREGADO: 'Entregado',
+  CANCELADO: 'Rechazado',
+  PENDIENTE: 'Pendiente',
+  EN_VALIDACION: 'Pendiente',
+  ACEPTADO: 'Aceptado',
+  RECHAZADO: 'Rechazado',
+  RECIBO_GENERADO: 'Aceptado',
+  RECIBO_ENVIADO: 'Entregado',
+};
+
+const PRIORITY_TO_DB: Record<OrderPriority, DbPriority> = {
+  Estándar: 'ESTANDAR',
+  Prioritario: 'PRIORITARIO',
+};
+
+const DB_TO_PRIORITY: Record<DbPriority, OrderPriority> = {
+  ESTANDAR: 'Estándar',
+  PRIORITARIO: 'Prioritario',
+};
+
+export type OrderRow = {
+  id: string;
+  numero: string;
+  clienteId: string;
+  cliente: { nombre: string } | null;
+  clienteNombre: string;
+  asesorId: string;
+  asesor: { nombre: string; telefono?: string | null; email?: string | null } | null;
+  asesorNombre: string;
+  tipoFlujo: string;
+  fecha: Date;
+  subtotal: { toNumber(): number } | null;
+  impuestos: { toNumber(): number } | null;
+  descuentos: { toNumber(): number } | null;
+  total: { toNumber(): number };
+  itemsCount: number;
+  estado: DbStatus;
+  prioridad: DbPriority;
+  observaciones: string | null;
+  medioPago: string | null;
+  fechaValidacion: Date | null;
+  usuarioValidacionId: string | null;
+  usuarioValidacion: { nombre: string } | null;
+  razonRechazo: string | null;
+  observacionesRechazo: string | null;
+  comprobantePagoUrl: string | null;
+  comprobantePagoNombre: string | null;
+  comprobantePagoMime: string | null;
+  comprobantePagoTamaño: number | null;
+  comprobantePagoCargadoEn: Date | null;
+  comprobantePagoCargadoPorId: string | null;
+  comprobantePagoCargadoPor: { nombre: string } | null;
+  comprobantePagoEstado: string | null;
+  comprobantePagoObservaciones: string | null;
+  items: Array<{ productId: string | null; nombre: string; precio: { toNumber(): number }; cantidad: number }>;
+  diasCredito: number | null;
+  descuentoEspecial: { toNumber(): number } | null;
+  envioGratis: boolean | null;
+  prioridadEnvio: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export function toOrderData(row: OrderRow): OrderData {
+  return {
+    id: row.id,
+    numero: row.numero,
+    cliente: row.clienteNombre || row.cliente?.nombre || '',
+    clienteId: row.clienteId,
+    asesor: row.asesorNombre || row.asesor?.nombre || '',
+    asesorId: row.asesorId,
+    asesorTelefono: row.asesor?.telefono ?? undefined,
+    asesorEmail: row.asesor?.email ?? undefined,
+    tipoFlujo: row.tipoFlujo as OrderFlow,
+    fecha: row.fecha.toISOString(),
+    subtotal: row.subtotal ? Number(row.subtotal.toNumber()) : undefined,
+    impuestos: row.impuestos ? Number(row.impuestos.toNumber()) : undefined,
+    descuentos: row.descuentos ? Number(row.descuentos.toNumber()) : undefined,
+    total: Number(row.total.toNumber()),
+    items: row.itemsCount,
+    estado: DB_TO_STATUS[row.estado],
+    prioridad: DB_TO_PRIORITY[row.prioridad],
+    observaciones: row.observaciones ?? undefined,
+    medioPago: row.medioPago ?? undefined,
+    fechaValidacion: row.fechaValidacion?.toISOString(),
+    usuarioValidacionId: row.usuarioValidacionId ?? undefined,
+    usuarioValidacionNombre: row.usuarioValidacion?.nombre,
+    razonRechazo: row.razonRechazo ?? undefined,
+    observacionesRechazo: row.observacionesRechazo ?? undefined,
+    comprobantePagoUrl: row.comprobantePagoUrl ?? undefined,
+    comprobantePagoNombre: row.comprobantePagoNombre ?? undefined,
+    comprobantePagoMime: row.comprobantePagoMime ?? undefined,
+    comprobantePagoTamaño: row.comprobantePagoTamaño ?? undefined,
+    comprobantePagoCargadoEn: row.comprobantePagoCargadoEn?.toISOString(),
+    comprobantePagoCargadoPorId: row.comprobantePagoCargadoPorId ?? undefined,
+    comprobantePagoCargadoPorNombre: row.comprobantePagoCargadoPor?.nombre,
+    comprobantePagoEstado: row.comprobantePagoEstado ?? undefined,
+    comprobantePagoObservaciones: row.comprobantePagoObservaciones ?? undefined,
+    diasCredito: row.diasCredito ?? undefined,
+    descuentoEspecial: row.descuentoEspecial ? Number(row.descuentoEspecial.toNumber()) : undefined,
+    envioGratis: row.envioGratis ?? undefined,
+    prioridadEnvio: (row.prioridadEnvio ?? undefined) as EnvioPrioridad | undefined,
+    itemsList: row.items.map(
+      (i): OrderItem => ({
+        productId: i.productId ?? undefined,
+        nombre: i.nombre,
+        precio: i.precio.toNumber(),
+        cantidad: i.cantidad,
+      })
+    ),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export const orderStatusToDb = (status: OrderStatus): DbStatus => STATUS_TO_DB[status];
+export const dbToOrderStatus = (status: DbStatus): OrderStatus => DB_TO_STATUS[status];
+export const orderPriorityToDb = (priority: OrderPriority): DbPriority => PRIORITY_TO_DB[priority];
